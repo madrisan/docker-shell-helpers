@@ -63,7 +63,7 @@ container_exec_command() {
    # doc.desc: run a command (or a sequence of commands) inside a container
    # doc.args: container name
    __validate_input "${FUNCNAME[0]}" "$1"
-   sudo docker exec -it "$1" /bin/sh -c "$2"
+   sudo docker exec -i "$1" /bin/sh -c "$2"
 }
 
 container_property() {
@@ -100,6 +100,7 @@ container_property() {
           local os="unknown-os"
           # CentOS release 6.8 (Final)
           # CentOS Linux release 7.2.1511 (Core)
+          # CentOS Stream release 9
           # Fedora release 24 (Twenty Four)
           local -r container_os="$(\
 container_exec_command "$container_name" "\
@@ -112,11 +113,15 @@ container_exec_command "$container_name" "\
       echo -n 'debian '
       cat /etc/debian_version
    fi")"
-          set -- $container_os
+          # drop the carriage returns added when the command runs on a tty
+          set -- ${container_os//$'\r'/}
 	  if [ "$1" = "alpine" ]; then
              os="alpine-${2}"
           elif [ "$1" = "CentOS" ]; then
-             [ "$2" = "Linux" ] && os="centos-${4}" || os="centos-${3}"
+             case "$2" in
+                Linux|Stream) os="centos-${4}" ;;
+                *) os="centos-${3}" ;;
+             esac
           elif [ "$1" = "Fedora" ]; then
              os="fedora-${3}"
           elif [ "$1" = "Rocky" ]; then
